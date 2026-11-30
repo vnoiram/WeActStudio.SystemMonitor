@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
 """Read time-tagged UTF-8 LRC lyrics for the current Windows media session."""
 import bisect
 import json

@@ -1,3 +1,5 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Modified 2026-12-01: synchronized lyrics, playback timing and thumbnail reads.
 from library.synced_lyrics import Lyrics
 import library.config as config
 from library.display import display

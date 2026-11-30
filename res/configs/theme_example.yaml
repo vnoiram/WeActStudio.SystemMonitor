@@ -2575,6 +2575,20 @@ STATS:
         ANCHOR: lt   # Check https://pillow.readthedocs.io/en/stable/handbook/text-anchors.html
         ROTATION: 0
 media_get:
+  lyrics:
+    SHOW: false
+    ONLINE: false
+    LYRICS_DIR: lyrics
+    SCROLL_SPEED: 1
+    X: 160
+    Y: 412
+    WIDTH: 304
+    HEIGHT: 28
+    FONT: misaki/misaki_gothic.ttf
+    FONT_SIZE: 24
+    FONT_COLOR: 255, 255, 255
+    BACKGROUND_COLOR: 0, 0, 0
+    ANCHOR: mt
   # GSMTC: Global System Media Transport Controls
   thumbnail:
     SHOW: False

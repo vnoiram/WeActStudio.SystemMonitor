@@ -2,6 +2,16 @@
 Open source system monitor and photo album software base on Python  
 > Modified from https://github.com/mathoudebine/turing-smart-screen-python  
 
+## WADFS-35 音楽表示版（Windows）
+
+1. Windows 用 ZIP を書き込み可能なフォルダーに展開し、`System Monitor Configure.bat` を起動します。ソースから使う場合はメーカー版 V1.0.0.9 の `Python` フォルダーを `configure.py` の隣にコピーします。
+2. 以前の常駐モニターを終了し、設定画面で WeAct Studio Display FS V1 の 320×480 モデルとテーマ `NowPlayingLyrics` を選び、保存して実行します。実機なしの場合は 320×480 のシミュレーターを選べます。
+3. Windows のメディアコントロールに対応するプレイヤーで再生します。曲名・アーティスト・アルバム・ジャケット・再生時間はプレイヤーが提供する項目を表示します。音楽専用の初期設定ではハードウェアセンサーに固定値を使います。PC の温度なども表示するテーマに切り替える場合は設定画面でセンサーを選び直してください。
+
+**同期歌詞**は、まずテーマ内の `lyrics` フォルダーから UTF-8 の `アーティスト - 曲名.lrc` または `曲名.lrc` を探します。ファイル名に使えない記号はアンダースコアに置き換えます。対応する歌詞がなければ、既定の音楽テーマは曲名・アーティスト・アルバム・曲の長さを LRCLIB に送り、同期歌詞を検索します。歌詞や再生位置を取得できない曲では同期表示に制約があります。
+
+**テーマ編集**を開き、`media_get → lyrics` を選ぶと、プレビューを見ながら表示位置・フォント・大きさ・色を変更できます。`ONLINE` をオフにするとローカル歌詞だけを使います。`LYRICS_DIR` に絶対パスを入力すると、複数のテーマで歌詞フォルダーを共有できます。編集後は「Save to file」で保存してください。
+
 ## Support Hardware
 * **WeAct Studio Display FS V1(3.5Inch)**  
 Resolution: 320 x 480 RGB565  

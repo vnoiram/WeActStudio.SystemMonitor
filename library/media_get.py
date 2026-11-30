@@ -1,4 +1,4 @@
-import os
+from library.synced_lyrics import Lyrics
 import library.config as config
 from library.display import display
 from pathlib import Path
@@ -6,6 +6,7 @@ from library.log import logger
 
 from winsdk.windows.media.control import (
     GlobalSystemMediaTransportControlsSessionManager,
+    GlobalSystemMediaTransportControlsSessionPlaybackStatus,
 )
 from winsdk.windows.storage.streams import DataReader, Buffer
 import re
@@ -59,9 +60,7 @@ async def get_media_info_async():
             _session_manager = None
     if _session_manager:
         try:
-            current = _session_manager.get_current_session()
-            if current:
-                _session = current
+            _session = _session_manager.get_current_session()
         except Exception:
             _session = None
     if _session:
@@ -69,26 +68,24 @@ async def get_media_info_async():
         original_title = info.title
         simplified_title = simplify_title(original_title)
         thumbnail = None
-        if info.thumbnail:
+        track = (original_title, info.artist, info.album_title)
+        last_track = (media_get.title_last, media_get.artist_last, media_get.album_last)
+        refresh_cover = track != last_track or media_get.thumbnail_retry_count <= 1
+        if media_get.thumbnail.get("SHOW", False) and refresh_cover and info.thumbnail:
             thumbnail_stream = None
             reader = None
             try:
                 thumbnail_stream = await info.thumbnail.open_read_async()
                 buffer = Buffer(thumbnail_stream.size)
-                await thumbnail_stream.read_async(buffer, buffer.capacity, 0)
+                buffer = await thumbnail_stream.read_async(buffer, buffer.capacity, 0)
                 reader = DataReader.from_buffer(buffer)
                 bytes_array = bytearray(buffer.length)
                 reader.read_bytes(bytes_array)
 
-                # thumbnail = base64.b64encode(bytes_array).decode()
-
-                image = Image.open(io.BytesIO(bytes_array))
-                png_buffer = io.BytesIO()
-                png_buffer.truncate(0)
-                image.save(png_buffer, format="PNG")
-                image.close()
-                png_buffer.seek(0)
-                thumbnail = png_buffer
+                thumbnail = io.BytesIO(bytes_array)
+                with Image.open(thumbnail) as image:
+                    image.verify()
+                thumbnail.seek(0)
             except:
                 thumbnail = None
             finally:
@@ -99,6 +96,16 @@ async def get_media_info_async():
                     
         timeline_properties = _session.get_timeline_properties()
     
+        position = timeline_properties.position
+        playback = _session.get_playback_info()
+        if playback and playback.playback_status == GlobalSystemMediaTransportControlsSessionPlaybackStatus.PLAYING:
+            updated = timeline_properties.last_updated_time
+            if updated and updated.year > 1970:
+                elapsed = datetime.datetime.now(updated.tzinfo) - updated
+                position += max(datetime.timedelta(), elapsed) * (playback.playback_rate or 1)
+                if timeline_properties.end_time > timeline_properties.start_time:
+                    position = min(position, timeline_properties.end_time)
+
         info_dict = {
             "title": original_title,
             "title_simple": simplified_title,
@@ -106,7 +113,7 @@ async def get_media_info_async():
             "album": info.album_title,
             "thumbnail": thumbnail,
             "start_time": timeline_properties.start_time,
-            "position": timeline_properties.position,
+            "position": position,
             "end_time": timeline_properties.end_time,
         }
 
@@ -178,6 +185,8 @@ class media_get:
     display_text_value_index = {"title": 0, "title_simple": 0, "artist": 0, "album": 0, "start_time": 0, "position": 0, "end_time": 0}
     display_text_value_last = {"title": "", "title_simple": "", "artist": "", "album": "", "start_time": "", "position": "", "end_time": ""}
 
+    lyrics_source = Lyrics()
+    lyrics = {}
     thumbnail = {}
     title = {}
     title_simple = {}
@@ -206,6 +215,10 @@ class media_get:
         cls.display_text_step = {"title": 0, "title_simple": 0, "artist": 0, "album": 0, "start_time": 0, "position": 0, "end_time": 0}
         cls.display_text_value_index = {"title": 0, "title_simple": 0, "artist": 0, "album": 0, "start_time": 0, "position": 0, "end_time": 0}
         cls.display_text_value_last = {"title": "", "title_simple": "", "artist": "", "album": "", "start_time": "", "position": "", "end_time": ""}
+
+        cls.display_text_step["lyrics"] = 0
+        cls.display_char_width_last["lyrics"] = 0
+        cls.lyrics = config.THEME_DATA.get("media_get", {}).get("lyrics", {})
 
         if config.THEME_DATA.get("media_get", None):
             cls.theme_data = config.THEME_DATA["media_get"]
@@ -273,14 +286,6 @@ class media_get:
         }
         
         if cls.thumbnail.get("SHOW", False):
-            if type(cls.info["thumbnail"]) == io.BytesIO:
-                image_data = cls.info["thumbnail"]
-            else:
-                bytes_array = bytearray()
-                with open(Path(__file__).parent.parent / "res" / "backgrounds" / "music.png", "rb") as f:
-                    bytes_array = f.read()
-                image_data = io.BytesIO(bytes_array)
-                
             if cls.thumbnail_retry_count > 0:
                 cls.thumbnail_retry_count -= 1
 
@@ -289,6 +294,10 @@ class media_get:
                 cls.artist_last = cls.info["artist"]
                 cls.album_last = cls.info["album"]
                 cls.thumbnail_retry_count = 5
+                image_data = cls.info["thumbnail"]
+                if image_data is None:
+                    cover = Path(__file__).parent.parent / "res" / "backgrounds" / "music.png"
+                    image_data = io.BytesIO(cover.read_bytes())
                 display.lcd.DisplayImage2(
                     x=cls.thumbnail.get("X", 0),
                     y=cls.thumbnail.get("Y", 0),
@@ -335,6 +344,19 @@ class media_get:
             cls.display_text(cls.album, "album", value, scroll_speed=cls.album.get("SCROLL_SPEED", 1))
             refresh = True
                 
+        if cls.lyrics.get("SHOW", False):
+            if is_static_show:
+                line = "同期歌詞のプレビュー"
+            else:
+                key = None
+                if cls.info["title"] and cls.info["title"] != "None":
+                    folder = config.CURRENT_THEME_PATH / cls.lyrics.get("LYRICS_DIR", "lyrics")
+                    key = (folder, cls.info["artist"], cls.info["title"], cls.info["album"],
+                           round(cls.info["end_time"].total_seconds()), cls.lyrics.get("ONLINE", False))
+                line = cls.lyrics_source.line(key, round(cls.info["position"].total_seconds() * 1000))
+            cls.display_text(cls.lyrics, "lyrics", line or " ", cls.lyrics.get("SCROLL_SPEED", 1))
+            refresh = True
+
         if cls.start_time.get("SHOW", False):
             if type(cls.info["start_time"]) == datetime.timedelta:
                 can_show_progress_bar += 1

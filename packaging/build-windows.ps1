@@ -1,5 +1,5 @@
 # Build with Windows PowerShell 5.1+ on Windows x64. All dependencies go in a temporary directory.
-param([string]$RuntimeArchive, [string]$Output)
+param([string]$RuntimeArchive, [string]$Output, [string]$SourceArchive)
 $ErrorActionPreference = 'Stop'
 $repo = Split-Path $PSScriptRoot -Parent
 if (!$Output) { $Output = Join-Path $repo 'dist\WADFS-35-NowPlaying-Windows-x64.zip' }
@@ -22,7 +22,9 @@ try {
     if ($LASTEXITCODE) { throw 'Dependency installation failed' }
     & $python -I -m pip check
     if ($LASTEXITCODE) { throw 'Dependency validation failed' }
-    & $python -I "$PSScriptRoot\bundle.py" $work $Output
+    $bundleArgs = @($work, $Output)
+    if ($SourceArchive) { $bundleArgs += (Resolve-Path -LiteralPath $SourceArchive).ProviderPath }
+    & $python -I "$PSScriptRoot\bundle.py" @bundleArgs
     if ($LASTEXITCODE) { throw 'Application build failed' }
 } finally {
     Remove-Item -LiteralPath $work -Recurse -Force

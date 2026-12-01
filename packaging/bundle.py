@@ -4,7 +4,6 @@ import importlib.metadata
 import json
 from pathlib import Path
 import re
-import shutil
 import subprocess
 import sys
 from urllib.request import urlopen
@@ -26,13 +25,18 @@ APP_FILES = [
 ]
 
 
-def build(work, output):
+def build(work, output, source_archive):
     root = work / "WADFS-35"
-    source = work / "source.zip"
-    subprocess.run(["git", "-C", str(REPO), "archive", "--format=zip", "-o", str(source),
-                    "HEAD", "--", *APP_FILES], check=True)
+    source = source_archive or work / "source.zip"
+    if not source_archive:
+        subprocess.run(["git", "-C", str(REPO), "archive", "--format=zip", "-o", str(source),
+                        "HEAD", "--", *APP_FILES], check=True)
     with ZipFile(source) as archive:
-        archive.extractall(root)
+        for name in archive.namelist():
+            if name in APP_FILES or any(name.startswith(item + "/") for item in APP_FILES):
+                archive.extract(name, root)
+    if not (root / "configure.py").is_file():
+        raise ValueError("Expected a git archive with configure.py at its root")
     font_dir = root / "res/fonts/NotoSansJP"
     font_dir.mkdir()
     for filename, (resource, digest) in FONT_FILES.items():
@@ -72,4 +76,4 @@ def build(work, output):
 
 
 if __name__ == "__main__":
-    build(Path(sys.argv[1]), Path(sys.argv[2]))
+    build(Path(sys.argv[1]), Path(sys.argv[2]), Path(sys.argv[3]) if len(sys.argv) > 3 else None)

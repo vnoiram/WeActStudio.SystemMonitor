@@ -7,7 +7,10 @@ from serial.tools.list_ports import comports
 from library.lcd.lcd_comm import *
 from library.log import logger
 from library.lcd import serialize
-import fastlz
+try:
+    import fastlz
+except ImportError:
+    fastlz = None
 
 class Command(IntEnum):
     CMD_WHO_AM_I = 0x81  # Establish communication before driving the screen
@@ -94,7 +97,7 @@ class LcdComm_WeAct_B(LcdComm):
             version_str = response[1:9].decode('ascii').strip()
             logger.info(f"Device version: {version_str}")
             logger.info("Device supports fastlz compression.")
-            if use_compress:
+            if use_compress and fastlz is not None:
                 self.support_fastlz = True
             else:
                 self.support_fastlz = False

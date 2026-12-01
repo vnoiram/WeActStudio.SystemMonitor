@@ -48,3 +48,11 @@ Size: 43mm x 14.5mm
 - blog: www.weact-tc.cn
 ---------------------------------------*/
 ```
+
+### Windows x64 単体版
+
+Release の `WADFS-35-NowPlaying-Windows-x64.zip` を書き込み可能な場所に展開し、`WADFS-35/System Monitor Configure.bat` を起動します。メーカー版や Python のインストールは不要です。USB の 320×480 モデル、または仮想 LCD を選べます。
+
+単体版はこの fork のソース、独立した CPython 3.12 x64 と Python パッケージから組み立てます。日本語フォント Noto Sans JP と音楽テーマを同梱し、GUI でテーマの作成・複製・編集ができます。USB は標準の非圧縮転送を使用します。LibreHardwareMonitor とメーカーのドライバーは同梱していません。
+
+再ビルドは Git と Visual Studio C++ Build Tools（Windows SDK を含む）が使える Windows x64 で `powershell -ExecutionPolicy Bypass -File packaging/build-windows.ps1` を実行します。ビルド対象はチェックアウトの HEAD です。成果物は `dist/WADFS-35-NowPlaying-Windows-x64.zip` に生成されます。

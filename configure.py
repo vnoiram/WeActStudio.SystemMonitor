@@ -21,6 +21,7 @@
 # This file is the system monitor configuration GUI
 
 import os
+from importlib.util import find_spec
 import subprocess
 import sys
 import webbrowser
@@ -371,6 +372,8 @@ class ConfigWindow:
             text=_("Picture Compress"),
             variable=self.pic_compress_bool_var,
         )
+        if find_spec("fastlz") is None:
+            self.pic_compress_checkbox.state(["disabled"])
         self.pic_compress_checkbox.grid(row=8, column=1, columnspan=2, padx=5, sticky="w")
 
         # System Monitor Configuration
@@ -396,6 +399,9 @@ class ConfigWindow:
         self.hwlib_label.grid(row=2, column=0, padx=5, pady=5, sticky="w")
         if sys.platform != "win32":
             del hw_lib_map["LHM"]  # LHM is for Windows platforms only
+        elif not (Path(__file__).parent / "external" / "LibreHardwareMonitor_64" / "LibreHardwareMonitorLib.dll").exists() and sys.maxsize > 2**32:
+            hw_lib_map.pop("LHM", None)
+            hw_lib_map.pop("AUTO", None)
         self.hwlib_cb = ttk.Combobox(
             self.system_monitor_frame, values=list(hw_lib_map.values()), state="readonly"
         )
@@ -941,7 +947,7 @@ class ConfigWindow:
             self.free_off_bool_var.set(False)
 
         try:
-            self.pic_compress_bool_var.set(self.config["display"].get("PIC_COMPRESS",False))
+            self.pic_compress_bool_var.set(self.config["display"].get("PIC_COMPRESS",False) and find_spec("fastlz") is not None)
         except:
             self.pic_compress_bool_var.set(False)
 
@@ -990,7 +996,7 @@ class ConfigWindow:
         self.load_theme_preview()
 
         try:
-            self.hwlib_cb.set(hw_lib_map[config.get("HW_SENSORS","LHM")])
+            self.hwlib_cb.set(hw_lib_map.get(config.get("HW_SENSORS", "LHM"), hw_lib_map["STATIC"]))
         except:
             self.hwlib_cb.current(0)
 

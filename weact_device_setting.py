@@ -10,7 +10,10 @@ import struct
 import traceback
 from pathlib import Path
 from typing import Iterator, Literal
-import fastlz
+try:
+    import fastlz
+except ImportError:
+    fastlz = None
 import numpy as np
 
 class Command(IntEnum):
@@ -508,7 +511,7 @@ class lcd_weact:
 
         rgb565le = self.image_to_RGB565(bitmap,'little')
 
-        if use_fastlz:
+        if use_fastlz and fastlz is not None:
             chunk_size = line_to_send_size
             byteBuffer[0] = Command.CMD_SET_BITMAP_WITH_FASTLZ
             self.write_cmd(byteBuffer)

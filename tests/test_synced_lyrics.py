@@ -82,3 +82,23 @@ class LyricsTests(unittest.TestCase):
         collection = dict(base, albumName="選集", syncedLyrics="[00:10]別")
         self.assertEqual(choose_record([collection, single], "歌手", "Ａ－Ｂ", "", 120),
                          ([1000], ["行"]))
+
+    def test_only_leading_timestamps_schedule_lines(self):
+        self.assertEqual(parse_lrc("[00:01] [00:03]時計は[12:34]\n歌詞 [00:04]"),
+                         ([1000, 3000], ["時計は[12:34]", "時計は[12:34]"]))
+        self.assertEqual(parse_lrc("[00:01]\n[00:02] "), ([], []))
+
+    def test_blank_exact_lyrics_fall_back_to_search(self):
+        exact = dict(artistName="A", trackName="T", duration=100, syncedLyrics="[00:00]")
+        with patch("library.synced_lyrics.lookup", side_effect=[exact, [dict(exact, syncedLyrics="[00:01]A")]]):
+            self.assertEqual(online_lyrics("A", "T", "album", 100), ([1000], ["A"]))
+
+    def test_cast_without_matching_album_or_duration(self):
+        record = dict(artistName="役 (CV:歌手)", trackName="T", albumName="盤", syncedLyrics="[00:00]行")
+        self.assertEqual(choose_record([record], "役", "T", "", 0), ([], []))
+        self.assertEqual(choose_record([record], "役", "T", "盤", 0), ([0], ["行"]))
+
+    def test_reserved_windows_device_is_never_opened(self):
+        with tempfile.TemporaryDirectory() as directory, patch.object(Path, "open", side_effect=FileNotFoundError) as op:
+            self.assertEqual(load_track(Path(directory), "A", "CON", "", 0, False), ([], []))
+            op.assert_called_once()

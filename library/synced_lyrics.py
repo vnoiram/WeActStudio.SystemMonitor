@@ -19,14 +19,23 @@ def parse_lrc(text):
     advance = int(offset[1]) if offset else 0
     lines = []
     for line in text.splitlines():
-        stamps = list(STAMP.finditer(line))
+        line = line.lstrip()
+        stamps = []
+        end = 0
+        while stamp := STAMP.match(line, end):
+            stamps.append(stamp)
+            end = stamp.end()
+            while end < len(line) and line[end].isspace():
+                end += 1
         if stamps:
-            words = line[stamps[-1].end():].strip()
+            words = line[end:].rstrip()
             for stamp in stamps:
                 minutes, seconds, fraction = stamp.groups()
                 ms = (int(minutes) * 60 + int(seconds)) * 1000
                 ms += int((fraction or "").ljust(3, "0")) - advance
                 lines.append((ms, words))
+    if not any(words for _, words in lines):
+        return [], []
     lines.sort(key=lambda item: item[0])
     return [ms for ms, _ in lines], [words for _, words in lines]
 
@@ -34,6 +43,9 @@ def parse_lrc(text):
 def load_track(folder, artist, title, album, duration, online):
     for name in (f"{artist} - {title}", title):
         safe = re.sub(r'[<>:"/\\|?*\x00-\x1f]', "_", name).strip(" .")
+        # Windows treats device names as devices even with a file extension.
+        if re.fullmatch(r"(?:CON|PRN|AUX|NUL|CONIN\$|CONOUT\$|(?:COM|LPT)[0-9¹²³])", safe.split(".")[0].rstrip(), re.I):
+            continue
         try:
             with (folder / (safe + ".lrc")).open("rb") as stream:
                 data = stream.read(MAX_BYTES + 1)
@@ -125,6 +137,8 @@ def choose_record(records, artist, title, album, duration):
             continue
         found_album = record.get("albumName")
         same_album = bool(album and isinstance(found_album, str) and match_key(found_album) == match_key(album))
+        if voice != found_voice and not (same_album or duration > 0):
+            continue
         single = bool(duration and isinstance(found_album, str) and match_key(found_album) == match_key(found_title))
         rank = (voice == found_voice, requested_tv == candidate_tv, same_album, -difference, single)
         if best_rank is None or rank > best_rank:
@@ -157,7 +171,7 @@ def online_lyrics(artist, title, album, duration):
                                     "track_name": TV_SUFFIX.sub("", query_title) or query_title})
         if isinstance(records, list):
             return choose_record(records, query_artist, query_title, album, duration)
-    except (HTTPException, OSError, ValueError):
+    except (HTTPException, OSError, ValueError, RecursionError):
         pass
     return [], []
 

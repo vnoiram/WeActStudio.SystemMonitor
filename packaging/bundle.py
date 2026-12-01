@@ -4,8 +4,11 @@ import importlib.metadata
 import json
 from pathlib import Path
 import re
+import shutil
 import subprocess
 import sys
+
+import yaml
 from urllib.request import urlopen
 from zipfile import ZIP_DEFLATED, ZipFile
 
@@ -47,20 +50,25 @@ def build(work, output, source_archive):
         (font_dir / filename).write_bytes(data)
     for path in (root / "res").rglob("*.yaml"):
         text = path.read_text(encoding="utf-8")
-        text = re.sub(r"(?m)^(\s*FONT:\s*)(?!roboto-mono[/\\])[^\r\n#]+",
-                      r"\g<1>NotoSansJP/NotoSansJP.ttf", text)
+        text = re.sub(r"(?m)^([ \t]*FONT:[ \t]+)([^\s#]+)",
+                      lambda m: m[0] if m[2].startswith(("roboto-mono/", "roboto-mono\\")) else
+                      m[1] + "NotoSansJP/NotoSansJP.ttf", text)
+        yaml.safe_load(text)
         path.write_text(text, encoding="utf-8")
     inventory = {d.metadata["Name"]: d.version for d in importlib.metadata.distributions()}
     (root / "dependencies.json").write_text(json.dumps(inventory, sort_keys=True, indent=2), encoding="utf-8")
     runtime = work / "python"
     output.parent.mkdir(parents=True, exist_ok=True)
-    tmp = output.with_suffix(".building.zip")
+    tmp = work / "portable.zip"
     with ZipFile(tmp, "w", ZIP_DEFLATED, compresslevel=4) as archive:
         for path in root.rglob("*"):
             if path.is_file():
                 archive.write(path, "WADFS-35/" + path.relative_to(root).as_posix())
         for path in runtime.rglob("*"):
             rel = path.relative_to(runtime)
+            if rel.as_posix().startswith(("Lib/site-packages/future/backports/test/",
+                                         "Lib/site-packages/numpy/random/tests/")):
+                continue
             if (not path.is_file() or rel.parts[0].lower() == "scripts" or "__pycache__" in rel.parts
                     or path.suffix.lower() in {".pdb", ".pyc", ".pyo"}):
                 continue
@@ -71,7 +79,9 @@ def build(work, output, source_archive):
     with ZipFile(tmp) as archive:
         if archive.testzip() is not None:
             raise ValueError("Archive CRC validation failed")
-    tmp.replace(output)
+    staged_output = output.with_suffix(".building.zip")
+    shutil.copyfile(tmp, staged_output)
+    staged_output.replace(output)
     print(output)
 
 
